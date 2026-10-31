@@ -1,0 +1,13 @@
+# Python packages needed to run the notebooks, predict.py, and the web app.
+# Install with:  pip install -r requirements.txt
+#
+# IMPORTANT: saved models (.joblib) must be loaded with the SAME scikit-learn
+# version that saved them. Once the team agrees on a version, replace the
+# scikit-learn line with an exact pin, e.g.  scikit-learn==1.5.1
+numpy
+pandas
+scikit-learn>=1.2
+joblib
+matplotlib
+streamlit>=1.30
+jupyter
