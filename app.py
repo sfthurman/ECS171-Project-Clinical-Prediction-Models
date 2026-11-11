@@ -17,9 +17,9 @@ st.set_page_config(page_title="Breast Tumor Model Demo", layout="wide")
 # Each model the app looks for. Missing files are skipped, so the app works
 # with just the SVM and picks up LR / RF as soon as teammates save them.
 MODEL_FILES = {
-    "Logistic Regression": "models/lr_model.joblib",
+    "Logistic Regression": "models/logistic_regression_model.joblib",
     "SVM (RBF)":           "models/svm_model.joblib",
-    "Random Forest":       "models/rf_model.joblib",
+    "Random Forest":       "models/random_forest_model.joblib",
 }
 
 # Features the user can adjust with sliders (the rest stay at the patient's values).
