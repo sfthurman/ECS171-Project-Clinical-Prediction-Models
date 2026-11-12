@@ -22,14 +22,20 @@ MODEL_FILES = {
     "Random Forest":       "models/random_forest_model.joblib",
 }
 
-# Features the user can adjust with sliders (the rest stay at the patient's values).
-KEY_FEATURES = {
-    "radius_worst":         "Worst radius (nucleus size)",
-    "concave_points_worst": "Worst concave points (indented edges)",
-    "texture_mean":         "Mean texture (gray-scale variation)",
-    "concavity_mean":       "Mean concavity (depth of indents)",
-    "smoothness_worst":     "Worst smoothness (edge regularity)",
+# Readable names for the 10 measurements and the 3 ways each is summarized.
+NICE = {
+    "radius": "Radius", "texture": "Texture", "perimeter": "Perimeter",
+    "area": "Area", "smoothness": "Smoothness", "compactness": "Compactness",
+    "concavity": "Concavity", "concave_points": "Concave points",
+    "symmetry": "Symmetry", "fractal_dim": "Fractal dimension",
 }
+STATS = {"mean": "Mean", "se": "Standard error", "worst": "Worst"}
+
+
+def label(feat):
+    """'concave_points_worst' -> 'Concave points (worst)'."""
+    base, stat = feat.rsplit("_", 1)
+    return f"{NICE[base]} ({STATS[stat].lower()})"
 
 
 @st.cache_resource          # load models once, not on every slider move
@@ -73,20 +79,23 @@ row = st.sidebar.selectbox(
 )
 
 st.sidebar.header("2. Adjust measurements")
-st.sidebar.caption("Sliders start at this patient's real values. "
-                   "All other features stay unchanged.")
+st.sidebar.caption("All 30 features, grouped by how each measurement is summarized. "
+                   "Sliders start at this patient's real values; choosing another "
+                   "patient resets them.")
 
 values = X.iloc[row].copy()
-for feat, label in KEY_FEATURES.items():
-    lo, hi = float(X[feat].min()), float(X[feat].max())
-    values[feat] = st.sidebar.slider(
-        label, min_value=lo, max_value=hi, value=float(X.iloc[row][feat]),
-        step=(hi - lo) / 200, format="%.4f" if hi < 1 else "%.2f",
-        key=f"{feat}_{row}",          # new patient -> sliders reset
-    )
+for stat, title in STATS.items():
+    with st.sidebar.expander(f"{title} values (10 features)", expanded=(stat == "mean")):
+        for b in BASE:
+            feat = f"{b}_{stat}"
+            lo, hi = float(X[feat].min()), float(X[feat].max())
+            values[feat] = st.slider(
+                NICE[b], min_value=lo, max_value=hi, value=float(X.iloc[row][feat]),
+                step=(hi - lo) / 200, format="%.4f" if hi < 1 else "%.2f",
+                key=f"{feat}_{row}",          # new patient -> sliders reset
+            )
 
-changed = [KEY_FEATURES[f] for f in KEY_FEATURES
-           if abs(values[f] - X.iloc[row][f]) > 1e-9]
+changed = [label(f) for f in FEATURES if abs(values[f] - X.iloc[row][f]) > 1e-9]
 
 # ------------------------------------------------------------------ Output
 left, right = st.columns([3, 2])
@@ -104,16 +113,16 @@ truth = "Malignant" if y.iloc[row] else "Benign"
 
 with left:
     st.subheader("What each model predicts")
-    st.caption("Each model estimates the **chance that this tumor is malignant** "
-               "(cancerous), from 0% to 100%. If the chance is **50% or higher**, "
+    st.caption("Each model gives a **predicted probability that this tumor is malignant** "
+               "(cancerous), from 0% to 100%. If the probability is **50% or higher**,"
                "the model predicts **Malignant**; otherwise it predicts **Benign**. "
-               "The bar shows the chance: empty = 0%, full = 100%.")
+               "The bar shows the probability: empty = 0%, full = 100%.")
     probs = {}
     for name, (model, columns) in models.items():
         p = predict_malignant(model, columns, values[FEATURES].values)
         probs[name] = p
         verdict = "Malignant" if p >= 0.5 else "Benign"
-        line = f"**{name}**  \nChance of malignant: **{pct(p)}** · Prediction: **{verdict}**"
+        line = f"**{name}**  \nPredicted probability of malignant: **{pct(p)}** · Prediction: **{verdict}**"
         if not changed:
             line += "  (correct)" if verdict == truth else "  (**incorrect**)"
         st.markdown(line)
@@ -124,10 +133,10 @@ with left:
         spread = (max(probs.values()) - min(probs.values())) * 100
         if len(verdicts) == 1:
             st.info(f"All {len(probs)} models predict **{verdicts.pop()}**. "
-                    f"Their chances differ by at most {spread:.1f} percentage points.")
+                    f"Their probabilities differ by at most {spread:.1f} percentage points.")
         else:
             st.info(f"The models **disagree**: some predict Malignant, some Benign. "
-                    f"Their chances differ by up to {spread:.1f} percentage points.")
+                    f"Their probabilities differ by up to {spread:.1f} percentage points.")
     if missing:
         st.caption("Not loaded yet: " + ", ".join(missing))
 
