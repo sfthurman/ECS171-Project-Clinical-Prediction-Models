@@ -91,35 +91,57 @@ changed = [KEY_FEATURES[f] for f in KEY_FEATURES
 # ------------------------------------------------------------------ Output
 left, right = st.columns([3, 2])
 
+def pct(p):
+    """Show a probability as a percent; very small or large values don't round to 0% / 100%."""
+    if p < 0.001:
+        return "less than 0.1%"
+    if p > 0.999:
+        return "more than 99.9%"
+    return f"{p:.1%}"
+
+
+truth = "Malignant" if y.iloc[row] else "Benign"
+
 with left:
-    st.subheader("Model output: probability of malignant")
+    st.subheader("What each model predicts")
+    st.caption("Each model estimates the **chance that this tumor is malignant** "
+               "(cancerous), from 0% to 100%. If the chance is **50% or higher**, "
+               "the model predicts **Malignant**; otherwise it predicts **Benign**. "
+               "The bar shows the chance: empty = 0%, full = 100%.")
     probs = {}
     for name, (model, columns) in models.items():
         p = predict_malignant(model, columns, values[FEATURES].values)
         probs[name] = p
         verdict = "Malignant" if p >= 0.5 else "Benign"
-        st.markdown(f"**{name}:** {p:.1%} → **{verdict}**")
+        line = f"**{name}**  \nChance of malignant: **{pct(p)}** · Prediction: **{verdict}**"
+        if not changed:
+            line += "  (correct)" if verdict == truth else "  (**incorrect**)"
+        st.markdown(line)
         st.progress(p)
 
     if len(probs) > 1:
-        spread = max(probs.values()) - min(probs.values())
-        agree = len({p >= 0.5 for p in probs.values()}) == 1
-        st.info(f"Models {'agree' if agree else 'disagree'} on the diagnosis. "
-                f"Largest gap between their probabilities: {spread:.1%}.")
+        verdicts = {"Malignant" if p >= 0.5 else "Benign" for p in probs.values()}
+        spread = (max(probs.values()) - min(probs.values())) * 100
+        if len(verdicts) == 1:
+            st.info(f"All {len(probs)} models predict **{verdicts.pop()}**. "
+                    f"Their chances differ by at most {spread:.1f} percentage points.")
+        else:
+            st.info(f"The models **disagree**: some predict Malignant, some Benign. "
+                    f"Their chances differ by up to {spread:.1f} percentage points.")
     if missing:
         st.caption("Not loaded yet: " + ", ".join(missing))
 
 with right:
     st.subheader("This patient")
-    truth = "Malignant" if y.iloc[row] else "Benign"
     if changed:
-        st.markdown(f"Real diagnosis of patient {row}: **{truth}**")
+        st.markdown(f"Real diagnosis of patient {row} (from the dataset): **{truth}**")
         st.markdown("You changed: " + ", ".join(changed) +
                     ". The inputs are now hypothetical, so the real diagnosis "
-                    "no longer applies to them.")
+                    "no longer applies and predictions aren't marked correct or incorrect.")
     else:
-        st.markdown(f"Real diagnosis: **{truth}**")
-        st.markdown("Inputs are this patient's real measurements.")
+        st.markdown(f"Real diagnosis (from the dataset): **{truth}**")
+        st.markdown("The models are seeing this patient's real measurements, so "
+                    "each prediction is marked correct or incorrect.")
 
 with st.expander("All 30 input values"):
     table = pd.DataFrame(
